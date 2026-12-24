@@ -4,6 +4,8 @@
 
 ## Запуск с GitHub
 
+Актуальная версия установщика находится в ветке main.
+
 ```bash
 curl -fsSL -o /tmp/badcorp-node-install.sh https://raw.githubusercontent.com/omnix-project/BADCORP-Node-Installer/main/install.sh
 sudo bash /tmp/badcorp-node-install.sh
