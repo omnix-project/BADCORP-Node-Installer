@@ -105,7 +105,7 @@ for item in [s+":/var/lib/remnawave/configs/xray/ssl:ro",x+":/usr/local/bin/xray
  v[:]=[z for z in v if not (isinstance(z,str) and len(z.split(":"))>1 and z.split(":")[1]==t)]
  v.append(item)
 with open(p,"w",encoding="utf-8") as f: yaml.safe_dump(d,f,sort_keys=False,allow_unicode=True)
-with open(state,"w",encoding="utf-8") as f: f.write(n+"\\n")
+with open(state,"w",encoding="utf-8") as f: f.write(n+"\n")
 print("Compose service:",n)
 PY
 
