@@ -15,8 +15,7 @@ yesno(){ local v; read -r -p "$1 [y/N]: " v </dev/tty; [[ "$v" =~ ^([yY]|[дД])
 . /etc/os-release
 [[ "$ID" == ubuntu && ( "$VERSION_ID" == 22.04 || "$VERSION_ID" == 24.04 ) ]] || die "Ubuntu 22.04/24.04 only."
 [[ "$(dpkg --print-architecture)" == amd64 ]] || die "amd64 only."
-[[ -d "$BASE" && -f "$BASE/.env" ]] || die "Existing /opt/remnanode project and .env required."
-grep -Eq '^SECRET_KEY=.+$' "$BASE/.env" || die "SECRET_KEY missing in .env."
+[[ -d "$BASE" ]] || die "Existing /opt/remnanode project required."
 COMPOSE="$BASE/docker-compose.yml"
 [[ -f "$COMPOSE" ]] || COMPOSE="$BASE/compose.yaml"
 [[ -f "$COMPOSE" ]] || COMPOSE="$BASE/compose.yml"
