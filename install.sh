@@ -6,6 +6,7 @@ WEB=$BASE/website
 STATE=/var/lib/badcorp-node-installer
 HOOK=/etc/letsencrypt/renewal-hooks/deploy/remnanode-copy-certs.sh
 info(){ echo "[INFO] $*"; }
+ok(){ echo "[OK] $*"; }
 die(){ echo "[ERROR] $*" >&2; exit 1; }
 ask(){ local v; read -r -p "$1 " v </dev/tty; printf -v "$2" '%s' "$v"; }
 yesno(){ local v; read -r -p "$1 [y/N]: " v </dev/tty; [[ "$v" =~ ^([yY]|[дД]) ]]; }
@@ -20,6 +21,15 @@ COMPOSE="$BASE/docker-compose.yml"
 [[ -f "$COMPOSE" ]] || COMPOSE="$BASE/compose.yaml"
 [[ -f "$COMPOSE" ]] || COMPOSE="$BASE/compose.yml"
 [[ -f "$COMPOSE" ]] || die "Compose file not found."
+
+# TCP/443 must be free for Nginx HTTPS. Move Xray TCP to 8443 in Remnawave first.
+# UDP/443 remains available for Xray.
+TCP443_LISTENERS="$(ss -H -ltnp 'sport = :443' 2>/dev/null || true)"
+if grep -q 'rw-core' <<<"$TCP443_LISTENERS"; then
+ die "rw-core still occupies TCP/443. Change the Xray TCP inbound port to 8443 in Remnawave, then rerun. UDP/443 remains open."
+fi
+NON_NGINX_443="$(grep -v 'nginx' <<<"$TCP443_LISTENERS" || true)"
+[[ -z "$NON_NGINX_443" ]] || die "TCP/443 is occupied by another process. Free it for Nginx before continuing."
 
 mkdir -p "$STATE"
 SSH_PORT="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"
@@ -114,7 +124,7 @@ with open(state,"w",encoding="utf-8") as f: f.write(n+"\n")
 print("Compose service:",n)
 PY
 
-echo "UFW rules will be reset. SSH $SSH_PORT, TCP 80/443, UDP 443, TCP 2222 from panel IPs will be allowed."
+echo "UFW rules will be reset. SSH $SSH_PORT, TCP 80/443/8443, UDP 443, TCP 2222 from panel IPs will be allowed."
 yesno "Continue?" || die "Firewall setup cancelled."
 ufw --force reset
 ufw default deny incoming
@@ -122,7 +132,8 @@ ufw default allow outgoing
 ufw allow "$SSH_PORT/tcp" comment 'BADCORP SSH'
 ufw allow 80/tcp comment 'BADCORP HTTP'
 ufw allow 443/tcp comment 'BADCORP HTTPS'
-ufw allow 443/udp comment 'BADCORP Xray'
+ufw allow 443/udp comment 'BADCORP Xray UDP'
+ufw allow 8443/tcp comment 'BADCORP Xray TCP'
 while IFS= read -r ip; do [[ -n "$ip" ]] && ufw allow from "$ip" to any port 2222 proto tcp comment 'BADCORP panel'; done <<<"$PANEL_IPS"
 ufw --force enable
 
