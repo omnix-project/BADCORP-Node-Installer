@@ -27,7 +27,7 @@ SSH_PORT="$(sshd -T 2>/dev/null | awk '$1=="port" && !found {port=$2; found=1} E
 info "Обнаружен SSH-порт: $SSH_PORT"
 ask "Домен ноды (A-запись должна указывать на этот сервер):" NODE_DOMAIN
 [[ "$NODE_DOMAIN" =~ ^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$ ]] || die "Некорректный домен ноды."
-ask "Let's Encrypt email:" CERT_EMAIL
+ask "Электронная почта для сертификата Let’s Encrypt:" CERT_EMAIL
 [[ "$CERT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Некорректный адрес электронной почты."
 ask "IPv4-адрес или домен панели Remnawave:" PANEL
 if [[ "$PANEL" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
