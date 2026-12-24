@@ -89,9 +89,9 @@ install -m 0640 "/etc/letsencrypt/live/$NODE_DOMAIN/privkey.pem" "$SSL/privkey.p
 chown root:root "$SSL/fullchain.pem" "$SSL/privkey.pem"
 
 cp -a "$COMPOSE" "$COMPOSE.bak.$(date +%Y%m%d-%H%M%S)"
-python3 - "$COMPOSE" "$BASE/xray-core" "$SSL" <<'PY'
+python3 - "$COMPOSE" "$BASE/xray-core" "$SSL" "$STATE/compose-service" <<'PY'
 import sys,yaml
-p,x,s=sys.argv[1:]
+p,x,s,state=sys.argv[1:]
 with open(p,encoding="utf-8") as f: d=yaml.safe_load(f) or {}
 sv=d.get("services",{})
 m=[k for k,v in sv.items() if k=="remnanode" or (isinstance(v,dict) and v.get("container_name")=="remnanode")]
@@ -105,6 +105,7 @@ for item in [s+":/var/lib/remnawave/configs/xray/ssl:ro",x+":/usr/local/bin/xray
  v[:]=[z for z in v if not (isinstance(z,str) and len(z.split(":"))>1 and z.split(":")[1]==t)]
  v.append(item)
 with open(p,"w",encoding="utf-8") as f: yaml.safe_dump(d,f,sort_keys=False,allow_unicode=True)
+with open(state,"w",encoding="utf-8") as f: f.write(n+"\\n")
 print("Compose service:",n)
 PY
 
@@ -190,7 +191,8 @@ chown root:root "$tmp/fullchain.pem" "$tmp/privkey.pem"
 mv -f "$tmp/fullchain.pem" "$dst/fullchain.pem"
 mv -f "$tmp/privkey.pem" "$dst/privkey.pem"
 cd /opt/remnanode
-docker compose restart remnanode
+service="$(cat /var/lib/badcorp-node-installer/compose-service)"
+docker compose restart "$service"
 HOOK
 chmod 0755 "$HOOK"
 cd "$BASE"
