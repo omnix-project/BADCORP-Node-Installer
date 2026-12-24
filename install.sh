@@ -22,7 +22,7 @@ COMPOSE="$BASE/docker-compose.yml"
 [[ -f "$COMPOSE" ]] || die "Compose file not found."
 
 mkdir -p "$STATE"
-SSH_PORT="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"
+SSH_PORT="$(sshd -T 2>/dev/null | awk '$1=="port" && !found {port=$2; found=1} END {if (found) print port}')"
 [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || SSH_PORT=22
 info "Detected SSH port: $SSH_PORT"
 ask "Node domain (A record must point to this server):" NODE_DOMAIN
