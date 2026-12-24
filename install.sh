@@ -5,50 +5,50 @@ SSL=$BASE/configs/xray/ssl
 WEB=$BASE/website
 STATE=/var/lib/badcorp-node-installer
 HOOK=/etc/letsencrypt/renewal-hooks/deploy/remnanode-copy-certs.sh
-info(){ echo "[INFO] $*"; }
-ok(){ echo "[OK] $*"; }
-die(){ echo "[ERROR] $*" >&2; exit 1; }
+info(){ echo "[ИНФО] $*"; }
+ok(){ echo "[ГОТОВО] $*"; }
+die(){ echo "[ОШИБКА] $*" >&2; exit 1; }
 ask(){ local v; read -r -p "$1 " v </dev/tty; printf -v "$2" '%s' "$v"; }
 yesno(){ local v; read -r -p "$1 [y/N]: " v </dev/tty; [[ "$v" =~ ^([yY]|[дД]) ]]; }
 
-[[ "$EUID" -eq 0 ]] || die "Run: sudo bash install.sh"
+[[ "$EUID" -eq 0 ]] || die "Запустите: sudo bash install.sh"
 . /etc/os-release
-[[ "$ID" == ubuntu && ( "$VERSION_ID" == 22.04 || "$VERSION_ID" == 24.04 ) ]] || die "Ubuntu 22.04/24.04 only."
-[[ "$(dpkg --print-architecture)" == amd64 ]] || die "amd64 only."
-[[ -d "$BASE" ]] || die "Existing /opt/remnanode project required."
+[[ "$ID" == ubuntu && ( "$VERSION_ID" == 22.04 || "$VERSION_ID" == 24.04 ) ]] || die "Поддерживаются только Ubuntu 22.04/24.04."
+[[ "$(dpkg --print-architecture)" == amd64 ]] || die "Поддерживается только архитектура amd64."
+[[ -d "$BASE" ]] || die "Не найден существующий проект в /opt/remnanode."
 COMPOSE="$BASE/docker-compose.yml"
 [[ -f "$COMPOSE" ]] || COMPOSE="$BASE/compose.yaml"
 [[ -f "$COMPOSE" ]] || COMPOSE="$BASE/compose.yml"
-[[ -f "$COMPOSE" ]] || die "Compose file not found."
+[[ -f "$COMPOSE" ]] || die "Не найден файл Docker Compose."
 
 mkdir -p "$STATE"
 SSH_PORT="$(sshd -T 2>/dev/null | awk '$1=="port" && !found {port=$2; found=1} END {if (found) print port}')"
 [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || SSH_PORT=22
-info "Detected SSH port: $SSH_PORT"
-ask "Node domain (A record must point to this server):" NODE_DOMAIN
-[[ "$NODE_DOMAIN" =~ ^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$ ]] || die "Invalid node domain."
+info "Обнаружен SSH-порт: $SSH_PORT"
+ask "Домен ноды (A-запись должна указывать на этот сервер):" NODE_DOMAIN
+[[ "$NODE_DOMAIN" =~ ^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$ ]] || die "Некорректный домен ноды."
 ask "Let's Encrypt email:" CERT_EMAIL
-[[ "$CERT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Invalid email."
-ask "Remnawave panel IPv4 or domain:" PANEL
+[[ "$CERT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Некорректный адрес электронной почты."
+ask "IPv4-адрес или домен панели Remnawave:" PANEL
 if [[ "$PANEL" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
- python3 -c 'import ipaddress,sys; ipaddress.IPv4Address(sys.argv[1])' "$PANEL" || die "Invalid IPv4 address."
+ python3 -c 'import ipaddress,sys; ipaddress.IPv4Address(sys.argv[1])' "$PANEL" || die "Некорректный IPv4-адрес."
  PANEL_IPS="$PANEL"
 else
  PANEL_IPS="$(getent ahostsv4 "$PANEL" | awk '{print $1}' | sort -u)"
- [[ -n "$PANEL_IPS" ]] || die "No IPv4 records for panel."
+ [[ -n "$PANEL_IPS" ]] || die "Для домена панели не найдены IPv4-адреса."
  if [[ "$(printf '%s\n' "$PANEL_IPS" | wc -l)" -gt 1 ]]; then
-  echo "Panel A records:"; printf '%s\n' "$PANEL_IPS" | nl -w2 -s') '
-  ask "Select number, or 0 for all:" PICK
-  if [[ "$PICK" != 0 ]]; then PANEL_IPS="$(printf '%s\n' "$PANEL_IPS" | sed -n "${PICK}p")"; [[ -n "$PANEL_IPS" ]] || die "Invalid choice."; fi
+  echo "Найдены A-записи панели:"; printf '%s\n' "$PANEL_IPS" | nl -w2 -s') '
+  ask "Выберите номер адреса или 0 для всех:" PICK
+  if [[ "$PICK" != 0 ]]; then PANEL_IPS="$(printf '%s\n' "$PANEL_IPS" | sed -n "${PICK}p")"; [[ -n "$PANEL_IPS" ]] || die "Неверный выбор."; fi
  fi
 fi
-ask "Xray Core version (example 26.7.28):" XRAY_VERSION
-[[ "$XRAY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Invalid Xray version."
+ask "Версия Xray Core (например, 26.7.28):" XRAY_VERSION
+[[ "$XRAY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Некорректный номер версии Xray."
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y curl unzip nginx certbot ufw dnsutils python3-yaml
-docker compose version >/dev/null 2>&1 || die "Docker Compose v2 required."
+docker compose version >/dev/null 2>&1 || die "Требуется Docker Compose версии 2."
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 curl -fL --retry 3 "https://github.com/XTLS/Xray-core/releases/download/v$XRAY_VERSION/Xray-linux-64.zip" -o "$TMP/xray.zip"
 unzip -oq "$TMP/xray.zip" xray -d "$TMP"
@@ -56,7 +56,7 @@ install -m 0755 "$TMP/xray" "$BASE/xray-core"
 "$BASE/xray-core" version | head -n 1
 
 mkdir -p "$WEB" "$SSL"
-[[ -f "$WEB/index.html" ]] || echo '<h1>It works</h1><p>Put your site files in /opt/remnanode/website.</p>' >"$WEB/index.html"
+[[ -f "$WEB/index.html" ]] || echo '<h1>Сайт работает</h1><p>Поместите файлы сайта в каталог /opt/remnanode/website.</p>' >"$WEB/index.html"
 cat >/etc/nginx/sites-available/remnanode-site <<NGINX
 server {
  listen 80;
@@ -103,20 +103,20 @@ sv=d.get("services",{})
 m=[k for k,v in sv.items() if k=="remnanode" or (isinstance(v,dict) and v.get("container_name")=="remnanode")]
 if len(m)==1: n=m[0]
 elif len(sv)==1: n=next(iter(sv))
-else: raise SystemExit("Cannot identify Node service; name it remnanode or set container_name.")
+else: raise SystemExit("Не удалось определить сервис Node. Назовите его remnanode или задайте container_name.")
 v=sv[n].setdefault("volumes",[])
-if not isinstance(v,list): raise SystemExit("Node volumes must be a YAML list.")
+if not isinstance(v,list): raise SystemExit("Параметр volumes сервиса Node должен быть YAML-списком.")
 for item in [s+":/var/lib/remnawave/configs/xray/ssl:ro",x+":/usr/local/bin/xray:ro"]:
  t=item.split(":")[1]
  v[:]=[z for z in v if not (isinstance(z,str) and len(z.split(":"))>1 and z.split(":")[1]==t)]
  v.append(item)
 with open(p,"w",encoding="utf-8") as f: yaml.safe_dump(d,f,sort_keys=False,allow_unicode=True)
 with open(state,"w",encoding="utf-8") as f: f.write(n+"\n")
-print("Compose service:",n)
+print("Сервис Compose:",n)
 PY
 
-echo "UFW rules will be reset. SSH $SSH_PORT, TCP 80/443/8443, UDP 443, TCP 2222 from panel IPs will be allowed."
-yesno "Continue?" || die "Firewall setup cancelled."
+echo "Текущие правила UFW будут сброшены. Будут разрешены SSH $SSH_PORT, TCP 80/443/8443, UDP 443 и TCP 2222 только с IP-адресов панели."
+yesno "Продолжить настройку межсетевого экрана?" || die "Настройка межсетевого экрана отменена пользователем."
 ufw --force reset
 ufw default deny incoming
 ufw default allow outgoing
@@ -128,17 +128,17 @@ ufw allow 8443/tcp comment 'BADCORP HTTPS'
 while IFS= read -r ip; do [[ -n "$ip" ]] && ufw allow from "$ip" to any port 2222 proto tcp comment 'BADCORP panel'; done <<<"$PANEL_IPS"
 ufw --force enable
 
-ask "Extra ports/ranges, comma-separated (e.g. 8080,9000-9010), blank to skip:" EXTRA
+ask "Дополнительные порты/диапазоны через запятую (например, 8080,9000-9010); Enter — пропустить:" EXTRA
 if [[ -n "$EXTRA" ]]; then
  IFS=',' read -ra PORTS <<<"$EXTRA"
  for port in "${PORTS[@]}"; do
   port="$(echo "$port" | tr -d ' ')"
-  [[ "$port" =~ ^[0-9]+(-[0-9]+)?$ ]] || die "Invalid port: $port"
+  [[ "$port" =~ ^[0-9]+(-[0-9]+)?$ ]] || die "Некорректный порт: $port"
   start="${port%-*}"; end="${port#*-}"; [[ "$port" == *-* ]] || end="$start"
-  (( start>=1 && end<=65535 && start<=end && end-start<=1000 )) || die "Invalid range: $port"
-  ask "Protocol for $port (tcp/udp/both):" proto; proto="${proto,,}"
-  [[ "$proto" == tcp || "$proto" == udp || "$proto" == both ]] || die "Protocol must be tcp, udp or both."
-  yesno "Open $port/$proto for all source IPs?" || continue
+  (( start>=1 && end<=65535 && start<=end && end-start<=1000 )) || die "Некорректный диапазон портов: $port"
+  ask "Протокол для $port (tcp/udp/both):" proto; proto="${proto,,}"
+  [[ "$proto" == tcp || "$proto" == udp || "$proto" == both ]] || die "Укажите tcp, udp или both."
+  yesno "Открыть $port/$proto для всех IP-адресов?" || continue
   [[ "$proto" == tcp || "$proto" == both ]] && ufw allow "$port/tcp" comment 'BADCORP extra'
   [[ "$proto" == udp || "$proto" == both ]] && ufw allow "$port/udp" comment 'BADCORP extra'
  done
@@ -206,6 +206,16 @@ cd "$BASE"
 docker compose config >/dev/null
 docker compose up -d
 docker compose ps
-ok "Done. Website: $WEB"
-ok "TLS: $SSL/fullchain.pem and $SSL/privkey.pem"
-ok "Node Compose project started."
+echo
+echo "============================================================"
+echo "  УСТАНОВКА BADCORP NODE УСПЕШНО ЗАВЕРШЕНА!"
+echo "============================================================"
+echo "Сайт:       https://$NODE_DOMAIN:8443"
+echo "HTTP:       порт 80 (перенаправление на HTTPS:8443)"
+echo "Xray TCP:   порт 443"
+echo "Xray UDP:   порт 443"
+echo "Сайт:       $WEB"
+echo "Сертификат: $SSL/fullchain.pem"
+echo "Ключ:       $SSL/privkey.pem"
+echo "============================================================"
+ok "Все этапы установщика выполнены успешно."
