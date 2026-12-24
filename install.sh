@@ -36,7 +36,7 @@ if [[ "$PANEL" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then PANEL_IPS="$PANEL"; els
  if [[ "$(printf '%s\n' "$PANEL_IPS" | wc -l)" -gt 1 ]]; then
   echo "Panel A records:"; printf '%s\n' "$PANEL_IPS" | nl -w2 -s') '
   ask "Select number, or 0 for all:" PICK
-  if [[ "$PICK" != 0 ]]; then PANEL_IPS="$(printf '%s\n' "$PANEL_IPS" | sed -n "\${PICK}p")"; [[ -n "$PANEL_IPS" ]] || die "Invalid choice."; fi
+  if [[ "$PICK" != 0 ]]; then PANEL_IPS="$(printf '%s\n' "$PANEL_IPS" | sed -n "${PICK}p")"; [[ -n "$PANEL_IPS" ]] || die "Invalid choice."; fi
  fi
 fi
 ask "Xray Core version (example 26.7.28):" XRAY_VERSION
@@ -124,12 +124,12 @@ ufw --force enable
 ask "Extra ports/ranges, comma-separated (e.g. 8080,9000-9010), blank to skip:" EXTRA
 if [[ -n "$EXTRA" ]]; then
  IFS=',' read -ra PORTS <<<"$EXTRA"
- for port in "\${PORTS[@]}"; do
+ for port in "${PORTS[@]}"; do
   port="$(echo "$port" | tr -d ' ')"
   [[ "$port" =~ ^[0-9]+(-[0-9]+)?$ ]] || die "Invalid port: $port"
-  start="\${port%-*}"; end="\${port#*-}"; [[ "$port" == *-* ]] || end="$start"
+  start="${port%-*}"; end="${port#*-}"; [[ "$port" == *-* ]] || end="$start"
   (( start>=1 && end<=65535 && start<=end && end-start<=1000 )) || die "Invalid range: $port"
-  ask "Protocol for $port (tcp/udp/both):" proto; proto="\${proto,,}"
+  ask "Protocol for $port (tcp/udp/both):" proto; proto="${proto,,}"
   [[ "$proto" == tcp || "$proto" == udp || "$proto" == both ]] || die "Protocol must be tcp, udp or both."
   yesno "Open $port/$proto for all source IPs?" || continue
   [[ "$proto" == tcp || "$proto" == both ]] && ufw allow "$port/tcp" comment 'BADCORP extra'
@@ -180,7 +180,7 @@ mkdir -p "$(dirname "$HOOK")"
 cat >"$HOOK" <<'HOOK'
 #!/usr/bin/env bash
 set -Eeuo pipefail
-src="\${RENEWED_LINEAGE:?}"
+src="${RENEWED_LINEAGE:?}"
 dst="/opt/remnanode/configs/xray/ssl"
 install -d -m 0755 "$dst"
 tmp="$(mktemp -d "$dst/.certs.XXXXXX")"
