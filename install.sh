@@ -30,7 +30,10 @@ ask "Node domain (A record must point to this server):" NODE_DOMAIN
 ask "Let's Encrypt email:" CERT_EMAIL
 [[ "$CERT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Invalid email."
 ask "Remnawave panel IPv4 or domain:" PANEL
-if [[ "$PANEL" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then PANEL_IPS="$PANEL"; else
+if [[ "$PANEL" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+ python3 -c 'import ipaddress,sys; ipaddress.IPv4Address(sys.argv[1])' "$PANEL" || die "Invalid IPv4 address."
+ PANEL_IPS="$PANEL"
+else
  PANEL_IPS="$(getent ahostsv4 "$PANEL" | awk '{print $1}' | sort -u)"
  [[ -n "$PANEL_IPS" ]] || die "No IPv4 records for panel."
  if [[ "$(printf '%s\n' "$PANEL_IPS" | wc -l)" -gt 1 ]]; then
@@ -65,6 +68,8 @@ NGINX
 ln -sfn /etc/nginx/sites-available/remnanode-site /etc/nginx/sites-enabled/remnanode-site
 rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl enable --now nginx
+# Permit the ACME HTTP challenge even if UFW was already active.
+ufw allow 80/tcp comment 'BADCORP temporary ACME' >/dev/null 2>&1 || true
 certbot certonly --webroot -w /var/www/html -d "$NODE_DOMAIN" --non-interactive --agree-tos -m "$CERT_EMAIL" --keep-until-expiring
 cat >/etc/nginx/sites-available/remnanode-site <<NGINX
 server {
