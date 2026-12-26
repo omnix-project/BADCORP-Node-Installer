@@ -23,11 +23,11 @@ load_settings(){
 save_settings(){
  umask 077
  {
-  printf 'NODE_DOMAIN=%s\\n' "${NODE_DOMAIN:-}"
-  printf 'CERT_EMAIL=%s\\n' "${CERT_EMAIL:-}"
-  printf 'PANEL=%s\\n' "${PANEL:-}"
-  printf 'XRAY_VERSION=%s\\n' "${XRAY_VERSION:-}"
-  printf 'EXTRA=%s\\n' "${EXTRA:-}"
+  printf 'NODE_DOMAIN=%s\n' "${NODE_DOMAIN:-}"
+  printf 'CERT_EMAIL=%s\n' "${CERT_EMAIL:-}"
+  printf 'PANEL=%s\n' "${PANEL:-}"
+  printf 'XRAY_VERSION=%s\n' "${XRAY_VERSION:-}"
+  printf 'EXTRA=%s\n' "${EXTRA:-}"
  } > "$SETTINGS"
  chmod 600 "$SETTINGS"
 }
