@@ -45,6 +45,16 @@ fi
 ask "Версия Xray Core (например, 26.7.28):" XRAY_VERSION
 [[ "$XRAY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Некорректный номер версии Xray."
 
+# TCP/443 должен быть свободен для Nginx. UDP/443 остаётся за Xray.
+TCP443_LISTENERS="$(ss -lntpH 'sport = :443' 2>/dev/null || true)"
+if [[ -n "$TCP443_LISTENERS" && "$TCP443_LISTENERS" != *nginx* ]]; then
+ echo "Порт TCP/443 сейчас занят:"
+ echo "$TCP443_LISTENERS"
+ echo "Сначала измени в панели Remnawave TCP-порт входящего Xray на 8443."
+ echo "UDP-порт 443 не меняй."
+ die "Освободи TCP/443 для сайта и запусти установщик повторно."
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y curl unzip nginx certbot ufw dnsutils python3-yaml
