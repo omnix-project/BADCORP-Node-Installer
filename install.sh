@@ -77,7 +77,7 @@ server {
  listen 80;
  server_name $NODE_DOMAIN;
  location /.well-known/acme-challenge/ { root /var/www/html; }
- location / { return 301 https://\$host:8443\$request_uri; }
+ location / { return 301 https://\$host\$request_uri; }
 }
 server {
  listen 443 ssl;
