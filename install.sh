@@ -53,7 +53,8 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 curl -fL --retry 3 "https://github.com/XTLS/Xray-core/releases/download/v$XRAY_VERSION/Xray-linux-64.zip" -o "$TMP/xray.zip"
 unzip -oq "$TMP/xray.zip" xray -d "$TMP"
 install -m 0755 "$TMP/xray" "$BASE/xray-core"
-"$BASE/xray-core" version | head -n 1
+XRAY_INFO="$("$BASE/xray-core" version)"
+echo "$XRAY_INFO" | sed -n '1p'
 
 mkdir -p "$WEB" "$SSL"
 [[ -f "$WEB/index.html" ]] || echo '<h1>Сайт работает</h1><p>Поместите файлы сайта в каталог /opt/remnanode/website.</p>' >"$WEB/index.html"
@@ -62,7 +63,7 @@ server {
  listen 80;
  server_name $NODE_DOMAIN;
  location /.well-known/acme-challenge/ { root /var/www/html; }
- location / { return 301 https://\$host:8443\$request_uri; }
+ location / { return 301 https://\$host\$request_uri; }
 }
 NGINX
 ln -sfn /etc/nginx/sites-available/remnanode-site /etc/nginx/sites-enabled/remnanode-site
@@ -79,8 +80,8 @@ server {
  location / { return 301 https://\$host:8443\$request_uri; }
 }
 server {
- listen 8443 ssl;
- listen [::]:8443 ssl;
+ listen 443 ssl;
+ listen [::]:443 ssl;
  server_name $NODE_DOMAIN;
  root $WEB;
  index index.html;
@@ -122,9 +123,9 @@ ufw default deny incoming
 ufw default allow outgoing
 ufw allow "$SSH_PORT/tcp" comment 'BADCORP SSH'
 ufw allow 80/tcp comment 'BADCORP HTTP'
-ufw allow 443/tcp comment 'BADCORP Xray TCP'
+ufw allow 443/tcp comment 'BADCORP HTTPS site'
 ufw allow 443/udp comment 'BADCORP Xray UDP'
-ufw allow 8443/tcp comment 'BADCORP HTTPS'
+ufw allow 8443/tcp comment 'BADCORP Xray TCP'
 while IFS= read -r ip; do [[ -n "$ip" ]] && ufw allow from "$ip" to any port 2222 proto tcp comment 'BADCORP panel'; done <<<"$PANEL_IPS"
 ufw --force enable
 
@@ -210,9 +211,9 @@ echo
 echo "============================================================"
 echo "  УСТАНОВКА BADCORP NODE УСПЕШНО ЗАВЕРШЕНА!"
 echo "============================================================"
-echo "Сайт:       https://$NODE_DOMAIN:8443"
-echo "HTTP:       порт 80 (перенаправление на HTTPS:8443)"
-echo "Xray TCP:   порт 443"
+echo "Сайт:       https://$NODE_DOMAIN"
+echo "HTTP:       порт 80 (перенаправление на HTTPS:443)"
+echo "Xray TCP:   порт 8443"
 echo "Xray UDP:   порт 443"
 echo "Сайт:       $WEB"
 echo "Сертификат: $SSL/fullchain.pem"
