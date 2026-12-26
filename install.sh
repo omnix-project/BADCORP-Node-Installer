@@ -103,6 +103,7 @@ certificate_is_valid() {
  [[ -s "$CERT_DIR/fullchain.pem" && -s "$CERT_DIR/privkey.pem" ]] || return 1
  openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1 || return 1
  openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkhost "$NODE_DOMAIN" >/dev/null 2>&1 || return 1
+ openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt -untrusted "$CERT_DIR/chain.pem" "$CERT_DIR/cert.pem" >/dev/null 2>&1 || return 1
  local cert_pub key_pub
  cert_pub="$(openssl x509 -in "$CERT_DIR/fullchain.pem" -pubkey -noout 2>/dev/null | openssl pkey -pubin -outform DER 2>/dev/null | sha256sum | awk '{print $1}')"
  key_pub="$(openssl pkey -in "$CERT_DIR/privkey.pem" -pubout -outform DER 2>/dev/null | sha256sum | awk '{print $1}')"
