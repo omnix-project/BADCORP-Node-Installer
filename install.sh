@@ -8,7 +8,29 @@ HOOK=/etc/letsencrypt/renewal-hooks/deploy/remnanode-copy-certs.sh
 info(){ echo "[ИНФО] $*"; }
 ok(){ echo "[ГОТОВО] $*"; }
 die(){ echo "[ОШИБКА] $*" >&2; exit 1; }
-ask(){ local v; read -r -p "$1 " v </dev/tty; printf -v "$2" '%s' "$v"; }
+ask(){ local v default="${!2-}"; if [[ -n "$default" ]]; then read -r -p "$1 [$default]: " v </dev/tty; else read -r -p "$1 " v </dev/tty; fi; [[ -n "$v" ]] || v="$default"; printf -v "$2" '%s' "$v"; }
+SETTINGS="$STATE/settings"
+load_settings(){
+ [[ -f "$SETTINGS" ]] || return 0
+ chmod 600 "$SETTINGS" 2>/dev/null || true
+ while IFS='=' read -r key value; do
+  case "$key" in
+   NODE_DOMAIN|CERT_EMAIL|PANEL|XRAY_VERSION|EXTRA) printf -v "$key" '%s' "$value" ;;
+  esac
+ done < "$SETTINGS"
+ info "Найдены сохранённые настройки. Нажмите Enter, чтобы использовать прежнее значение."
+}
+save_settings(){
+ umask 077
+ {
+  printf 'NODE_DOMAIN=%s\\n' "${NODE_DOMAIN:-}"
+  printf 'CERT_EMAIL=%s\\n' "${CERT_EMAIL:-}"
+  printf 'PANEL=%s\\n' "${PANEL:-}"
+  printf 'XRAY_VERSION=%s\\n' "${XRAY_VERSION:-}"
+  printf 'EXTRA=%s\\n' "${EXTRA:-}"
+ } > "$SETTINGS"
+ chmod 600 "$SETTINGS"
+}
 yesno(){ local v; read -r -p "$1 [y/N]: " v </dev/tty; [[ "$v" =~ ^([yY]|[дД]) ]]; }
 
 [[ "$EUID" -eq 0 ]] || die "Запустите: sudo bash install.sh"
@@ -22,6 +44,7 @@ COMPOSE="$BASE/docker-compose.yml"
 [[ -f "$COMPOSE" ]] || die "Не найден файл Docker Compose."
 
 mkdir -p "$STATE"
+load_settings
 SSH_PORT="$(sshd -T 2>/dev/null | awk '$1=="port" && !found {port=$2; found=1} END {if (found) print port}')"
 [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || SSH_PORT=22
 info "Обнаружен SSH-порт: $SSH_PORT"
@@ -44,6 +67,8 @@ else
 fi
 ask "Версия Xray Core (например, 26.7.28):" XRAY_VERSION
 [[ "$XRAY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Некорректный номер версии Xray."
+save_settings
+ok "Настройки сохранены в $SETTINGS."
 
 # TCP/443 должен быть свободен для Nginx. UDP/443 остаётся за Xray.
 TCP443_LISTENERS="$(ss -lntpH 'sport = :443' 2>/dev/null || true)"
@@ -186,6 +211,7 @@ while IFS= read -r ip; do [[ -n "$ip" ]] && ufw allow from "$ip" to any port 222
 ufw --force enable
 
 ask "Дополнительные порты/диапазоны через запятую (например, 8080,9000-9010); Enter — пропустить:" EXTRA
+save_settings
 if [[ -n "$EXTRA" ]]; then
  IFS=',' read -ra PORTS <<<"$EXTRA"
  for port in "${PORTS[@]}"; do
