@@ -148,17 +148,10 @@ ensure_acme_http_port() {
  # Add an allow rule. This is safe both when UFW is active and inactive.
  ufw allow 80/tcp comment 'BADCORP ACME HTTP-01' >/dev/null || die "Не удалось добавить разрешающее правило UFW для TCP/80."
 
- local ufw_state
- ufw_state="$(ufw status 2>/dev/null || true)"
- if grep -q "Status: active" <<<"$ufw_state"; then
-  if ! grep -F '80/tcp' <<<"$ufw_state" | grep -Fq 'ALLOW'; then
-   ufw status numbered || true
-   die "UFW активен, но разрешение входящего TCP/80 не подтверждено."
-  fi
-  ok "UFW разрешает входящий TCP/80."
- else
-  info "UFW неактивен: правило TCP/80 добавлено и будет применено при включении UFW."
- fi
+ # Do not parse the human-readable output of "ufw status":
+ # formatting/localization differs between UFW versions. A successful
+ # "ufw allow" exit status is the reliable local confirmation.
+ ok "Правило UFW для входящего TCP/80 успешно добавлено."
 
  ok "Nginx слушает TCP/80; локальная проверка порта для ACME пройдена."
  info "Для HTTP-01 также требуется разрешить входящий TCP/80 во внешнем firewall/панели провайдера, если он используется."
