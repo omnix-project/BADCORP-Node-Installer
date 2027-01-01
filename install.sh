@@ -279,8 +279,12 @@ ufw allow 443/tcp comment 'BADCORP HTTPS site'
 ufw allow 443/udp comment 'BADCORP Xray UDP'
 while IFS= read -r ip; do [[ -n "$ip" ]] && ufw allow from "$ip" to any port 2222 proto tcp comment 'BADCORP panel'; done <<<"$PANEL_IPS"
 ufw --force enable
+ufw default deny incoming
 
-ask "Дополнительные порты/диапазоны через запятую (например, 8080,9000-9010); Enter — пропустить:" EXTRA
+# Extra ports are never inherited from previous runs: only explicitly re-entered
+# ports are treated as currently required. All other inbound ports stay denied.
+EXTRA=""
+ask "Дополнительные НУЖНЫЕ порты/диапазоны через запятую; Enter — закрыть все дополнительные порты:" EXTRA
 save_settings
 if [[ -n "$EXTRA" ]]; then
  IFS=',' read -ra PORTS <<<"$EXTRA"
