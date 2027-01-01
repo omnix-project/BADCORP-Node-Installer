@@ -151,7 +151,7 @@ ensure_acme_http_port() {
  local ufw_state
  ufw_state="$(ufw status 2>/dev/null || true)"
  if grep -q "Status: active" <<<"$ufw_state"; then
-  if ! grep -Eq '^80/tcp[[:space:]]+ALLOW IN([[:space:]]|$)' <<<"$ufw_state"; then
+  if ! grep -Eq '^[[:space:]]*(\\[[[:space:]]*[0-9]+\\][[:space:]]*)?80/tcp[[:space:]]+ALLOW([[:space:]]+IN)?([[:space:]]|$)' <<<"$ufw_state"; then
    ufw status numbered || true
    die "UFW активен, но разрешение входящего TCP/80 не подтверждено."
   fi
