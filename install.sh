@@ -21,15 +21,17 @@ load_settings(){
  info "Найдены сохранённые настройки. Нажмите Enter, чтобы использовать прежнее значение."
 }
 save_settings(){
- umask 077
- {
-  printf 'NODE_DOMAIN=%s\n' "${NODE_DOMAIN:-}"
-  printf 'CERT_EMAIL=%s\n' "${CERT_EMAIL:-}"
-  printf 'PANEL=%s\n' "${PANEL:-}"
-  printf 'XRAY_VERSION=%s\n' "${XRAY_VERSION:-}"
-  printf 'EXTRA=%s\n' "${EXTRA:-}"
- } > "$SETTINGS"
- chmod 600 "$SETTINGS"
+ (
+  umask 077
+  {
+   printf 'NODE_DOMAIN=%s\n' "\${NODE_DOMAIN:-}"
+   printf 'CERT_EMAIL=%s\n' "\${CERT_EMAIL:-}"
+   printf 'PANEL=%s\n' "\${PANEL:-}"
+   printf 'XRAY_VERSION=%s\n' "\${XRAY_VERSION:-}"
+   printf 'EXTRA=%s\n' "\${EXTRA:-}"
+  } > "$SETTINGS"
+  chmod 600 "$SETTINGS"
+ )
 }
 yesno(){ local v; read -r -p "$1 [y/N]: " v </dev/tty; [[ "$v" =~ ^([yY]|[дД]) ]]; }
 
@@ -110,6 +112,10 @@ echo "$XRAY_INFO" | sed -n '1p'
 
 mkdir -p "$WEB" "$SSL"
 [[ -f "$WEB/index.html" ]] || echo '<h1>Сайт работает</h1><p>Поместите файлы сайта в каталог /opt/remnanode/website.</p>' >"$WEB/index.html"
+# Nginx (www-data) must be able to traverse directories and read static files.
+# Do not change ownership; ensure all website directories/files are readable.
+find "$WEB" -type d -exec chmod 0755 {} +
+find "$WEB" -type f -exec chmod 0644 {} +
 cat >/etc/nginx/sites-available/remnanode-site <<NGINX
 server {
  listen 80;
