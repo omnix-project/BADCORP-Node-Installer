@@ -121,8 +121,38 @@ NGINX
 ln -sfn /etc/nginx/sites-available/remnanode-site /etc/nginx/sites-enabled/remnanode-site
 rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl enable --now nginx
-# Permit the ACME HTTP challenge even if UFW was already active.
-ufw allow 80/tcp comment 'BADCORP temporary ACME' >/dev/null 2>&1 || true
+# Ensure the HTTP-01 ACME challenge is reachable on inbound TCP/80.
+ensure_acme_http_port() {
+ info "Проверяю доступность TCP/80 для получения сертификата Let's Encrypt..."
+
+ # Nginx must have an active listener on TCP/80.
+ if ! ss -lntH 'sport = :80' 2>/dev/null | grep -q LISTEN; then
+  info "Nginx не слушает TCP/80. Проверяю конфигурацию и запускаю Nginx..."
+  nginx -t || die "Конфигурация Nginx некорректна; невозможно открыть TCP/80."
+  systemctl enable --now nginx || die "Не удалось запустить Nginx."
+  systemctl reload nginx || die "Не удалось применить конфигурацию Nginx."
+ fi
+ ss -lntH 'sport = :80' 2>/dev/null | grep -q LISTEN || die "TCP/80 не прослушивается Nginx. Сертификат получить невозможно."
+
+ # Add an allow rule. This is safe both when UFW is active and inactive.
+ ufw allow 80/tcp comment 'BADCORP ACME HTTP-01' >/dev/null || die "Не удалось добавить разрешающее правило UFW для TCP/80."
+
+ local ufw_state
+ ufw_state="$(ufw status 2>/dev/null || true)"
+ if grep -q "Status: active" <<<"$ufw_state"; then
+  if ! grep -Eq '^80/tcp[[:space:]]+ALLOW IN([[:space:]]|$)' <<<"$ufw_state"; then
+   ufw status numbered || true
+   die "UFW активен, но разрешение входящего TCP/80 не подтверждено."
+  fi
+  ok "UFW разрешает входящий TCP/80."
+ else
+  info "UFW неактивен: правило TCP/80 добавлено и будет применено при включении UFW."
+ fi
+
+ ok "Nginx слушает TCP/80; локальная проверка порта для ACME пройдена."
+ info "Для HTTP-01 также требуется разрешить входящий TCP/80 во внешнем firewall/панели провайдера, если он используется."
+}
+ensure_acme_http_port
 CERT_DIR="/etc/letsencrypt/live/$NODE_DOMAIN"
 certificate_is_valid() {
  [[ -s "$CERT_DIR/fullchain.pem" && -s "$CERT_DIR/privkey.pem" ]] || return 1
