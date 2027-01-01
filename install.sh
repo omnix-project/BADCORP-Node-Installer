@@ -124,7 +124,7 @@ find "$WEB" -type f -exec chmod 0644 {} +
 cat >/etc/nginx/sites-available/remnanode-site <<NGINX
 server {
  listen 80;
- server_name $NODE_DOMAIN;
+ server_name $NODE_DOMAIN $XRAY_SNI;
  location /.well-known/acme-challenge/ { root /var/www/html; }
  location / { return 301 https://\$host\$request_uri; }
 }
